@@ -21,6 +21,7 @@ struct InformationView: View {
                 Group {
                 bodyText("""
 This app lets you record video and depth datasets using the camera and LIDAR scanner.
+With location access, each scan also saves your device’s coordinates, altitude, and accuracy in location.csv.
 """)
 
                 heading("Transfering Datasets To Your Desktop Computer")
