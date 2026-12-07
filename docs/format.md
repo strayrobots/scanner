@@ -9,6 +9,7 @@ The collected datasets are each contained in a folder, named after a random hash
 camera_matrix.csv
 odometry.csv
 imu.csv
+location.csv
 depth/
   - 000000.png
   - 000001.png
@@ -32,11 +33,11 @@ The `confidence/` directory contains confidence maps corresponding to each depth
 
 The `camera_matrix.csv` is a 3 x 3 matrix containing the [camera intrinsic parameters](https://en.wikipedia.org/wiki/Camera_resectioning#Intrinsic_parameters) from the final recorded frame. This file is kept for backwards compatibility; for per-frame intrinsics use the `fx`, `fy`, `cx`, `cy` columns in `odometry.csv`.
 
-The `odometry.csv` file contains the camera pose and intrinsics for each frame. The first line is a header. The meaning of the fields are:
+The `odometry.csv` file contains the camera pose and intrinsics for each frame. The position is in ARKit’s local coordinate system. The first line is a header. The meaning of the fields are:
 
 | Field | <div style="width: 500px">Meaning</div> |
 |---|---|
-| timestamp | Timestamp in seconds |
+| timestamp | Camera capture time in seconds on the device uptime clock |
 | frame | Frame number to which this pose corresponds to e.g. `000005` |
 | x | x coordinate in meters from when the session was started |
 | y | y coordinate in meters from when the session was started |
@@ -65,4 +66,22 @@ The `imu.csv` file contains timestamps, linear acceleration readings and angular
 | alpha\_x | Rotation in rad/s around the x-axis |
 | alpha\_y | Rotation in rad/s around the y-axis |
 | alpha\_z | Rotation in rad/s around the z-axis |
+
+## Geographic location
+
+`location.csv` records one row per valid device location fix delivered by iOS during the scan. Core Location samples independently of the camera. To geotag a camera or depth frame, match its `odometry.csv` timestamp to the nearest `location.csv` timestamp. The time difference and the reported accuracy tell you how closely the fix describes that frame.
+
+| Field | Meaning |
+|---|---|
+| `timestamp` | Fix measurement time converted to device uptime, in seconds, for matching to camera frames |
+| `unix_timestamp` | Original fix measurement time in seconds since the Unix epoch (UTC) |
+| `latitude_deg`, `longitude_deg` | WGS 84 coordinates in decimal degrees, with north and east positive |
+| `altitude_m` | Device height in meters above approximate mean sea level. Values below sea level are negative. [Apple’s altitude reference](https://developer.apple.com/documentation/corelocation/cllocation/altitude) |
+| `ellipsoidal_altitude_m` | Device height in meters above the WGS 84 ellipsoid, available from iOS 15. [Apple’s ellipsoidal altitude reference](https://developer.apple.com/documentation/corelocation/cllocation/ellipsoidalaltitude) |
+| `horizontal_accuracy_m` | Estimated horizontal uncertainty radius in meters |
+| `vertical_accuracy_m` | Estimated altitude uncertainty in meters |
+| `speed_m_s`, `speed_accuracy_m_s` | Speed and its estimated uncertainty in meters per second |
+| `course_deg`, `course_accuracy_deg` | Direction of device travel clockwise from true north and its estimated uncertainty, both in degrees |
+
+An empty field means the measurement was unavailable. A scan with location access denied or no valid fix has only the CSV header. Older scans may have no `location.csv`. Both folder exports and shared ZIP archives include the file when present.
 

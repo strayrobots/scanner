@@ -22,6 +22,6 @@ Contributions are welcome. To contribute, simply open a pull request.
 Some ideas for improvements include:
 - Better scan viewer
 - Better ways to organize scans, e.g. through tags
-- Recording other modalities, such as audio, Wifi or GPS
+- Recording other modalities, such as audio or Wifi
 - Direct upload to cloud services or S3
 

@@ -81,6 +81,7 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate {
 
     override func viewWillDisappear(_ animated: Bool) {
         updateLabelTimer?.invalidate()
+        datasetEncoder?.stopLocationRecording()
         datasetEncoder = nil
     }
 

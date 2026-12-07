@@ -26,6 +26,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>For recording datasets.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Save your device’s coordinates and altitude with each scan so exported camera frames can be placed on a map.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -23,6 +23,7 @@ class DatasetEncoder {
     private let datasetDirectory: URL
     private let odometryEncoder: OdometryEncoder
     private let imuEncoder: IMUEncoder
+    private let locationRecorder: LocationRecorder?
     private let distortionEncoder: DistortionEncoder
     private var lastFrame: ARFrame?
     private var dispatchGroup = DispatchGroup()
@@ -64,6 +65,7 @@ class DatasetEncoder {
         self.imuPath = datasetDirectory.appendingPathComponent("imu.csv", isDirectory: false)
         self.imuEncoder = IMUEncoder(url: self.imuPath)
         self.distortionEncoder = DistortionEncoder(datasetDirectory: datasetDirectory)
+        self.locationRecorder = LocationRecorder(url: datasetDirectory.appendingPathComponent("location.csv"))
     }
 
     func add(frame: ARFrame) {
@@ -134,7 +136,12 @@ class DatasetEncoder {
         latestGyroscopeData = nil
     }
 
+    func stopLocationRecording() {
+        locationRecorder?.stop()
+    }
+
     func wrapUp() {
+        stopLocationRecording()
         dispatchGroup.wait()
         self.rgbEncoder.finishEncoding()
         self.imuEncoder.done()
