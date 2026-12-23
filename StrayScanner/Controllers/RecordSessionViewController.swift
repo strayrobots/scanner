@@ -12,21 +12,10 @@ import Metal
 import ARKit
 import CoreData
 import CoreMotion
+import SwiftUI
 
-// Frame rates the user can pick from. Only the ones that evenly divide the
-// active video format's native frame rate are offered (60 fps -> 60/30/15/5/1,
-// 30 fps -> 30/15/5/1), since frames are kept by skipping every n-th frame.
-let CandidateFpsSettings: [Int] = [60, 30, 15, 5, 1]
-let FpsUserDefaultsKey: String = "FPSValue"
-let LegacyFpsIndexUserDefaultsKey: String = "FPS" // Index into the old [60, 30, 15, 5, 1] list.
-let Use4KUserDefaultsKey: String = "Use4KVideo"
 // ARKit's sceneDepth map is 256x192 (4:3) for every video format, including 4K.
 let DepthMapAspectRatio: CGFloat = 192.0 / 256.0 // Portrait width:height.
-
-enum VideoResolutionSetting {
-    case standard // ARKit's default format, 1920x1440 binned from the sensor.
-    case uhd4K    // ARWorldTrackingConfiguration.recommendedVideoFormatFor4KResolution, 3840x2160.
-}
 
 class MetalView : UIView {
     override class var layerClass: AnyClass {
@@ -53,38 +42,21 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate {
     // or on the main thread after IMU updates are stopped and the queue drained.
     private var imuDatasetEncoder: DatasetEncoder?
     private let imuOperationQueue = OperationQueue()
-    // The rate the user picked, persisted in UserDefaults. It may not be available
-    // for the current video format (e.g. 60 fps in 4K), see chosenFps.
-    private var preferredFps: Int = 60
-    private var resolutionSetting: VideoResolutionSetting = .standard
-    private let standardVideoFormat: ARConfiguration.VideoFormat = ARWorldTrackingConfiguration().videoFormat
-    private let resolutionButton = UIButton(type: .system)
+    private var chosenFps: Int = 60
+    private var use4K: Bool = false
     private var previewAspectConstraints: [NSLayoutConstraint] = []
     @IBOutlet private var rgbView: MetalView!
     @IBOutlet private var depthView: MetalView!
     @IBOutlet private var recordButton: RecordButton!
     @IBOutlet private var timeLabel: UILabel!
-    @IBOutlet weak var fpsButton: UIButton!
+    @IBOutlet weak var settingsButton: UIButton!
     var dismissFunction: Optional<() -> Void> = Optional.none
     
     func setDismissFunction(_ fn: Optional<() -> Void>) {
         self.dismissFunction = fn
     }
     override func viewWillAppear(_ animated: Bool) {
-        let defaults = UserDefaults.standard
-        if defaults.object(forKey: FpsUserDefaultsKey) != nil {
-            preferredFps = defaults.integer(forKey: FpsUserDefaultsKey)
-        } else {
-            let legacyIndex = defaults.integer(forKey: LegacyFpsIndexUserDefaultsKey)
-            preferredFps = CandidateFpsSettings.indices.contains(legacyIndex) ? CandidateFpsSettings[legacyIndex] : 60
-        }
-        if defaults.bool(forKey: Use4KUserDefaultsKey) && fourKVideoFormat != nil {
-            resolutionSetting = .uhd4K
-        } else {
-            resolutionSetting = .standard
-        }
-        updateResolutionSetting()
-        updateFpsSetting()
+        loadSettings()
     }
 
     override func viewDidLoad() {
@@ -101,9 +73,11 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate {
         recordButton.setCallback { (recording: Bool) in
             self.toggleRecording(recording)
         }
-        fpsButton.layer.masksToBounds = true
-        fpsButton.layer.cornerRadius = 12.0
-        setupResolutionButton()
+        settingsButton.layer.masksToBounds = true
+        settingsButton.layer.cornerRadius = 12.0
+        settingsButton.setImage(UIImage(systemName: "gearshape.fill"), for: .normal)
+        settingsButton.tintColor = UIColor(named: "LightColor")
+        settingsButton.accessibilityLabel = "Settings"
         previewAspectConstraints = [rgbView, depthView].compactMap { view in
             view.constraints.first { $0.firstAttribute == .width && $0.secondAttribute == .height }
         }
@@ -151,23 +125,8 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate {
         }
     }
 
-    // nil if the device can't do 4K with world tracking (needs iPhone 11 or newer).
-    private var fourKVideoFormat: ARConfiguration.VideoFormat? {
-        return ARWorldTrackingConfiguration.recommendedVideoFormatFor4KResolution
-    }
-
     private var activeVideoFormat: ARConfiguration.VideoFormat {
-        switch resolutionSetting {
-            case .standard:
-                return standardVideoFormat
-            case .uhd4K:
-                return fourKVideoFormat ?? standardVideoFormat
-        }
-    }
-
-    private var availableFpsSettings: [Int] {
-        let nativeFps = activeVideoFormat.framesPerSecond
-        return CandidateFpsSettings.filter { $0 <= nativeFps && nativeFps % $0 == 0 }
+        return RecordingSettings.videoFormat(use4K: use4K)
     }
 
     private func describe(_ format: ARConfiguration.VideoFormat) -> String {
@@ -248,7 +207,7 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate {
         imuOperationQueue.addOperation {
             self.imuDatasetEncoder = encoder
         }
-        resolutionButton.isEnabled = false
+        settingsButton.isEnabled = false
         startRawIMU() // No-op if it's already running since the view appeared.
     }
 
@@ -258,7 +217,7 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate {
             return
         }
         startedRecording = nil
-        resolutionButton.isEnabled = true
+        settingsButton.isEnabled = true
         updateLabelTimer?.invalidate()
         updateLabelTimer = nil
         // Stop IMU updates, and let callbacks already queued finish before the IMU file is closed.
@@ -332,57 +291,27 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate {
         }
     }
     
-    @IBAction func fpsButtonTapped() {
-        let options = availableFpsSettings
-        let index = options.firstIndex(of: chosenFps) ?? -1
-        preferredFps = options[(index + 1) % options.count]
-        updateFpsSetting()
-        UserDefaults.standard.set(preferredFps, forKey: FpsUserDefaultsKey)
+    @IBAction func settingsButtonTapped() {
+        let settings = SettingsView(onDismiss: { [weak self] in
+            self?.settingsDismissed()
+        })
+        present(UIHostingController(rootView: settings), animated: true)
     }
 
-    @objc func resolutionButtonTapped() {
-        guard startedRecording == nil, fourKVideoFormat != nil else { return }
-        resolutionSetting = resolutionSetting == .standard ? .uhd4K : .standard
-        UserDefaults.standard.set(resolutionSetting == .uhd4K, forKey: Use4KUserDefaultsKey)
-        updateResolutionSetting()
-        updateFpsSetting()
-        if !unsupported && arConfiguration != nil {
+    private func settingsDismissed() {
+        let previouslyUsed4K = use4K
+        loadSettings()
+        if use4K != previouslyUsed4K && !unsupported && arConfiguration != nil {
             // The video format can only change by re-running the session.
             startSession()
         }
     }
 
-    private func setupResolutionButton() {
-        resolutionButton.translatesAutoresizingMaskIntoConstraints = false
-        // Match the look of the FPS button from the XIB.
-        var configuration = UIButton.Configuration.filled()
-        configuration.baseBackgroundColor = fpsButton.backgroundColor
-        configuration.baseForegroundColor = fpsButton.titleColor(for: .normal)
-        configuration.background.cornerRadius = 12.0
-        configuration.cornerStyle = .fixed
-        configuration.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16)
-        let font = fpsButton.titleLabel?.font
-        configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
-            var attributes = attributes
-            attributes.font = font
-            return attributes
-        }
-        resolutionButton.configuration = configuration
-        resolutionButton.addTarget(self, action: #selector(resolutionButtonTapped), for: .touchUpInside)
-        resolutionButton.accessibilityLabel = "Video resolution"
-        view.addSubview(resolutionButton)
-        NSLayoutConstraint.activate([
-            resolutionButton.leadingAnchor.constraint(equalTo: fpsButton.trailingAnchor, constant: 8),
-            resolutionButton.centerYAnchor.constraint(equalTo: fpsButton.centerYAnchor),
-            resolutionButton.heightAnchor.constraint(equalTo: fpsButton.heightAnchor)
-        ])
-        // Only offer the toggle on devices where ARKit has a 4K format.
-        resolutionButton.isHidden = fourKVideoFormat == nil
-    }
-
-    private func updateResolutionSetting() {
-        resolutionButton.configuration?.title = resolutionSetting == .uhd4K ? "4K" : "HD"
-        resolutionButton.accessibilityValue = describe(activeVideoFormat)
+    private func loadSettings() {
+        let defaults = UserDefaults.standard
+        use4K = defaults.bool(forKey: RecordingSettings.use4KKey) && RecordingSettings.fourKVideoFormat != nil
+        let preferredFps = defaults.object(forKey: RecordingSettings.fpsKey) as? Int ?? RecordingSettings.defaultFps
+        chosenFps = RecordingSettings.effectiveFps(preferredFps: preferredFps, use4K: use4K)
         updatePreviewAspectRatio()
     }
 
@@ -419,22 +348,6 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate {
 
     private func setViewProperties() {
         self.view.backgroundColor = UIColor(named: "BackgroundColor")
-    }
-    
-    // The rate actually used for the current video format. If the preferred rate isn't
-    // available (e.g. 60 fps was chosen and 4K runs at 30 fps), fall back to the highest
-    // rate at or below it. The preference is kept, so switching back to HD restores it.
-    private var chosenFps: Int {
-        let options = availableFpsSettings
-        if options.contains(preferredFps) {
-            return preferredFps
-        }
-        return options.first { $0 <= preferredFps } ?? options.last!
-    }
-
-    private func updateFpsSetting() {
-        let buttonLabel: String = "\(chosenFps) fps"
-        fpsButton.setTitle(buttonLabel, for: UIControl.State.normal)
     }
     
     private func showUnsupportedAlert() {

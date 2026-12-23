@@ -24,7 +24,7 @@ distortion/          (optional, present when lens distortion data is available)
 rgb.mp4
 ```
 
-`rgb.mp4` is an HEVC encoded video, which contains the recorded data from the iPhone's camera.
+`rgb.mp4` is an HEVC encoded video, which contains the recorded data from the iPhone's camera. Depending on the resolution chosen in the app's settings, it is 1920 x 1440 (`HD`) or 3840 x 2160 (`4K`).
 
 The `depth/` directory contains the depth maps. One `.png` file per rgb frame. Each of these is a 16 bit grayscale png image. They have a height of 192 elements and width of 256 elements. The values are the measured depth in millimeters, for that pixel position. In [OpenCV](https://docs.opencv.org/4.5.5/), these can be read with `cv2.imread(depth_frame_path, -1)`.
 
