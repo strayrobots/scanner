@@ -12,9 +12,9 @@
         <placeholder placeholderIdentifier="IBFilesOwner" id="-1" userLabel="File's Owner" customClass="RecordSessionViewController" customModule="StrayScanner" customModuleProvider="target">
             <connections>
                 <outlet property="depthView" destination="hCd-f8-w77" id="DPh-hN-bvs"/>
-                <outlet property="fpsButton" destination="Fgc-yD-8VQ" id="Fat-e7-tV3"/>
                 <outlet property="recordButton" destination="Iec-uU-r0Y" id="AS7-DH-SKh"/>
                 <outlet property="rgbView" destination="qwG-2k-qYO" id="hBM-7j-ffe"/>
+                <outlet property="settingsButton" destination="Fgc-yD-8VQ" id="Fat-e7-tV3"/>
                 <outlet property="timeLabel" destination="CWu-F8-lfZ" id="mat-Xv-0eG"/>
                 <outlet property="view" destination="iN0-l3-epB" id="NOF-IO-uOa"/>
             </connections>
@@ -63,16 +63,16 @@
                     <rect key="frame" x="0.0" y="770" width="390" height="40"/>
                     <color key="backgroundColor" white="0.0" alpha="0.0" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
                 </view>
-                <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="Fgc-yD-8VQ" userLabel="FPS Button">
-                    <rect key="frame" x="16" y="637" width="101" height="30"/>
+                <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="Fgc-yD-8VQ" userLabel="Settings Button">
+                    <rect key="frame" x="16" y="637" width="54" height="30"/>
                     <color key="backgroundColor" name="DarkColor"/>
                     <fontDescription key="fontDescription" name="CourierNewPSMT" family="Courier New" pointSize="19"/>
                     <inset key="contentEdgeInsets" minX="16" minY="0.0" maxX="16" maxY="0.0"/>
-                    <state key="normal" title="60 fps">
+                    <state key="normal">
                         <color key="titleColor" name="LightColor"/>
                     </state>
                     <connections>
-                        <action selector="fpsButtonTapped" destination="-1" eventType="touchUpInside" id="RIf-pf-tfn"/>
+                        <action selector="settingsButtonTapped" destination="-1" eventType="touchUpInside" id="RIf-pf-tfn"/>
                     </connections>
                 </button>
             </subviews>
