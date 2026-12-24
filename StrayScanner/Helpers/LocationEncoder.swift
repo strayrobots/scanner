@@ -13,7 +13,7 @@ import CoreLocation
 class LocationEncoder {
     private let path: URL
     private var fileHandle: FileHandle?
-    private var failed = false
+    private var closed = false
 
     init(url: URL) {
         self.path = url
@@ -51,10 +51,11 @@ class LocationEncoder {
             print("Closing gps \(path.absoluteString) file handle failed. \(error.localizedDescription)")
         }
         fileHandle = nil
+        closed = true
     }
 
     private func openFile() -> FileHandle? {
-        if fileHandle != nil || failed {
+        if fileHandle != nil || closed {
             return fileHandle
         }
         do {
@@ -66,7 +67,7 @@ class LocationEncoder {
         } catch let error {
             // Missing location data should not ruin the rest of the recording.
             print("Can't create file \(path.absoluteString). \(error.localizedDescription)")
-            failed = true
+            closed = true
         }
         return fileHandle
     }

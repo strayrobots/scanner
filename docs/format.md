@@ -80,7 +80,7 @@ The `gps.csv` file contains the location fixes received from iOS during the reco
 | horizontal_accuracy | Uncertainty radius of the latitude and longitude in meters |
 | vertical_accuracy | Uncertainty of the altitudes in meters (empty if unavailable) |
 
-The first row can be a fix from up to 60 seconds before the recording started, in which case its timestamp is earlier than the first frame in `odometry.csv`. Fixes come from whatever source iOS has available, so check `horizontal_accuracy` before relying on them, especially indoors.
+The first row can be a fix from up to 15 seconds before the recording started, in which case its timestamp is earlier than the first frame in `odometry.csv`. Fixes come from whatever source iOS has available, so check `horizontal_accuracy` before relying on them, especially indoors.
 
 The GPS button on the recording screen shows the current state. GPS is off by default. Tap the button before recording to turn GPS on or off. The app remembers the setting, and asks for location access the first time GPS is turned on.
 

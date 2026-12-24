@@ -17,10 +17,8 @@ import CoreLocation
 let FpsDividers: [Int] = [1, 2, 4, 12, 60]
 let AvailableFpsSettings: [Int] = FpsDividers.map { Int(60 / $0) }
 let FpsUserDefaultsKey: String = "FPS"
-// iOS can deliver an old cached location first. Ignore anything older than this many seconds.
-let MaxLocationAge: TimeInterval = 60.0
-// The GPS button shows that there is no signal when the latest location is older than this many seconds.
-let GpsSignalTimeout: TimeInterval = 15.0
+// Locations older than this many seconds are not recorded, and the GPS button shows that there is no signal.
+let MaxLocationAge: TimeInterval = 15.0
 let GpsEnabledUserDefaultsKey: String = "GPSEnabled"
 
 class MetalView : UIView {
@@ -43,6 +41,7 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate, CLLocat
     private var latestLocation: CLLocation?
     private var renderer: CameraRenderer?
     private var updateLabelTimer: Timer?
+    private var updateGpsButtonTimer: Timer?
     private var startedRecording: Date?
     private var dataContext: NSManagedObjectContext!
     private var datasetEncoder: DatasetEncoder?
@@ -102,6 +101,7 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate, CLLocat
 
     override func viewWillDisappear(_ animated: Bool) {
         updateLabelTimer?.invalidate()
+        updateGpsButtonTimer?.invalidate()
         locationManager.stopUpdatingLocation()
         datasetEncoder = nil
     }
@@ -109,6 +109,11 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate, CLLocat
     override func viewDidAppear(_ animated: Bool) {
         startSession()
         startLocationUpdates()
+        // Without a signal there are no location updates, so check regularly if the latest location is too old.
+        updateGpsButtonTimer?.invalidate()
+        updateGpsButtonTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            self?.updateGpsButton()
+        }
     }
 
     private func startSession() {
@@ -296,7 +301,6 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate, CLLocat
         let hours: Int = Int(floor(seconds / 3600))
         let roundSeconds: Int = Int(floor(seconds.truncatingRemainder(dividingBy: 60)))
         self.timeLabel.text = String(format: "%02d:%02d:%02d", hours, minutes, roundSeconds)
-        updateGpsButton()
     }
 
     @objc func viewTapped() {
@@ -371,7 +375,7 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate, CLLocat
             return "GPS coarse"
         }
         guard hasAccess, let location = latestLocation, location.horizontalAccuracy >= 0,
-              -location.timestamp.timeIntervalSinceNow < GpsSignalTimeout else {
+              -location.timestamp.timeIntervalSinceNow < MaxLocationAge else {
             return "No GPS"
         }
         return "GPS ±\(Int(location.horizontalAccuracy.rounded(.up))) m"
