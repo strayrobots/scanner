@@ -9,6 +9,7 @@ The collected datasets are each contained in a folder, named after a random hash
 camera_matrix.csv
 odometry.csv
 imu.csv
+gps.csv              (optional, present when location access is allowed and a fix was available)
 depth/
   - 000000.png
   - 000001.png
@@ -66,3 +67,17 @@ The `imu.csv` file contains timestamps, linear acceleration readings and angular
 | alpha\_y | Rotation in rad/s around the y-axis |
 | alpha\_z | Rotation in rad/s around the z-axis |
 
+The `gps.csv` file contains the location fixes received from iOS during the recording, usually about one per second. It is only present when the app is allowed to access the device's location and a fix was available. The first line is a header. The meaning of the fields are:
+
+| Field | <div style="width: 500px">Meaning</div> |
+|---|---|
+| timestamp | Timestamp in seconds, on the same clock as `odometry.csv` and `imu.csv` |
+| unix_timestamp | Time of the fix in seconds since January 1st 1970 (UTC) |
+| latitude | Latitude in degrees (WGS 84) |
+| longitude | Longitude in degrees (WGS 84) |
+| altitude | Altitude above mean sea level in meters (empty if unavailable) |
+| ellipsoidal_altitude | Altitude above the WGS 84 ellipsoid in meters (empty if unavailable) |
+| horizontal_accuracy | Uncertainty radius of the latitude and longitude in meters |
+| vertical_accuracy | Uncertainty of the altitudes in meters (empty if unavailable) |
+
+The first row can be a fix from up to 60 seconds before the recording started, in which case its timestamp is earlier than the first frame in `odometry.csv`. Fixes come from whatever source iOS has available, so check `horizontal_accuracy` before relying on them, especially indoors.

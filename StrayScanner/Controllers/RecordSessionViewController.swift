@@ -12,10 +12,13 @@ import Metal
 import ARKit
 import CoreData
 import CoreMotion
+import CoreLocation
 
 let FpsDividers: [Int] = [1, 2, 4, 12, 60]
 let AvailableFpsSettings: [Int] = FpsDividers.map { Int(60 / $0) }
 let FpsUserDefaultsKey: String = "FPS"
+// iOS can deliver an old cached location first. Ignore anything older than this many seconds.
+let MaxLocationAge: TimeInterval = 60.0
 
 class MetalView : UIView {
     override class var layerClass: AnyClass {
@@ -28,11 +31,13 @@ class MetalView : UIView {
     }
 }
 
-class RecordSessionViewController : UIViewController, ARSessionDelegate {
+class RecordSessionViewController : UIViewController, ARSessionDelegate, CLLocationManagerDelegate {
     private var unsupported: Bool = false
     private var arConfiguration: ARWorldTrackingConfiguration?
     private let session = ARSession()
     private let motionManager = CMMotionManager()
+    private let locationManager = CLLocationManager()
+    private var latestLocation: CLLocation?
     private var renderer: CameraRenderer?
     private var updateLabelTimer: Timer?
     private var startedRecording: Date?
@@ -65,6 +70,8 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate {
         
         setViewProperties()
         session.delegate = self
+        locationManager.delegate = self
+        locationManager.desiredAccuracy = kCLLocationAccuracyBest
 
         recordButton.setCallback { (recording: Bool) in
             self.toggleRecording(recording)
@@ -81,11 +88,13 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate {
 
     override func viewWillDisappear(_ animated: Bool) {
         updateLabelTimer?.invalidate()
+        locationManager.stopUpdatingLocation()
         datasetEncoder = nil
     }
 
     override func viewDidAppear(_ animated: Bool) {
         startSession()
+        startLocationUpdates()
     }
 
     private func startSession() {
@@ -100,6 +109,39 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate {
         }
     }
     
+    // Location updates run whenever this view is visible, so that there is time to get a good fix before recording starts.
+    private func startLocationUpdates() {
+        if unsupported { return }
+        switch locationManager.authorizationStatus {
+            case .notDetermined:
+                locationManager.requestWhenInUseAuthorization()
+            case .authorizedWhenInUse, .authorizedAlways:
+                locationManager.startUpdatingLocation()
+            default:
+                print("No location access. Recording without GPS.")
+        }
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        // Also called when the manager is created. In that case, viewDidAppear starts the updates.
+        if viewIfLoaded?.window != nil {
+            startLocationUpdates()
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        for location in locations where -location.timestamp.timeIntervalSinceNow < MaxLocationAge {
+            latestLocation = location
+            if startedRecording != nil {
+                datasetEncoder?.add(location: location)
+            }
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        print("Error retrieving location: \(error.localizedDescription)")
+    }
+
     private func startRawIMU() {
         if self.motionManager.isAccelerometerAvailable {
             self.motionManager.accelerometerUpdateInterval = 1.0 / 1200.0 // Set update rate
@@ -164,6 +206,10 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate {
             self.updateTime()
         }
         datasetEncoder = DatasetEncoder(arConfiguration: arConfiguration!, fpsDivider: FpsDividers[chosenFpsSetting])
+        // Updates can be sparse when standing still, so begin with the most recent fix.
+        if let location = latestLocation, -location.timestamp.timeIntervalSinceNow < MaxLocationAge {
+            datasetEncoder?.add(location: location)
+        }
         startRawIMU()
     }
 

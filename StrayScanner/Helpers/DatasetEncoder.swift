@@ -10,6 +10,7 @@ import Foundation
 import ARKit
 import CryptoKit
 import CoreMotion
+import CoreLocation
 
 class DatasetEncoder {
     enum Status {
@@ -24,6 +25,7 @@ class DatasetEncoder {
     private let odometryEncoder: OdometryEncoder
     private let imuEncoder: IMUEncoder
     private let distortionEncoder: DistortionEncoder
+    private let locationEncoder: LocationEncoder
     private var lastFrame: ARFrame?
     private var dispatchGroup = DispatchGroup()
     private var currentFrame: Int = -1
@@ -36,6 +38,7 @@ class DatasetEncoder {
     public let cameraMatrixPath: URL
     public let odometryPath: URL
     public let imuPath: URL
+    public let gpsPath: URL
     public var status = Status.allGood
     private let queue: DispatchQueue
     
@@ -64,6 +67,8 @@ class DatasetEncoder {
         self.imuPath = datasetDirectory.appendingPathComponent("imu.csv", isDirectory: false)
         self.imuEncoder = IMUEncoder(url: self.imuPath)
         self.distortionEncoder = DistortionEncoder(datasetDirectory: datasetDirectory)
+        self.gpsPath = datasetDirectory.appendingPathComponent("gps.csv", isDirectory: false)
+        self.locationEncoder = LocationEncoder(url: self.gpsPath)
     }
 
     func add(frame: ARFrame) {
@@ -113,6 +118,10 @@ class DatasetEncoder {
         tryWritingIMUData()
     }
 
+    func add(location: CLLocation) {
+        locationEncoder.add(location: location)
+    }
+
     private func tryWritingIMUData() {
         guard
             let accelerometer = latestAccelerometerData,
@@ -140,6 +149,7 @@ class DatasetEncoder {
         self.imuEncoder.done()
         self.odometryEncoder.done()
         self.distortionEncoder.done()
+        self.locationEncoder.done()
         writeIntrinsics()
         switch self.rgbEncoder.status {
             case .allGood:
