@@ -21,7 +21,7 @@ let FpsUserDefaultsKey: String = "FPS"
 let MaxLocationAge: TimeInterval = 60.0
 // The GPS button shows that there is no signal when the latest location is older than this many seconds.
 let GpsSignalTimeout: TimeInterval = 15.0
-let GpsDisabledUserDefaultsKey: String = "GPSDisabled"
+let GpsEnabledUserDefaultsKey: String = "GPSEnabled"
 
 class MetalView : UIView {
     override class var layerClass: AnyClass {
@@ -48,7 +48,7 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate, CLLocat
     private var datasetEncoder: DatasetEncoder?
     private let imuOperationQueue = OperationQueue()
     private var chosenFpsSetting: Int = 0
-    private var gpsEnabled: Bool = true
+    private var gpsEnabled: Bool = false
     @IBOutlet private var rgbView: MetalView!
     @IBOutlet private var depthView: MetalView!
     @IBOutlet private var recordButton: RecordButton!
@@ -63,7 +63,8 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate, CLLocat
     override func viewWillAppear(_ animated: Bool) {
         self.chosenFpsSetting = UserDefaults.standard.integer(forKey: FpsUserDefaultsKey)
         updateFpsSetting()
-        self.gpsEnabled = !UserDefaults.standard.bool(forKey: GpsDisabledUserDefaultsKey)
+        // Off until the user turns it on, so that nobody shares their location by accident.
+        self.gpsEnabled = UserDefaults.standard.bool(forKey: GpsEnabledUserDefaultsKey)
         updateGpsButton()
     }
 
@@ -122,7 +123,7 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate, CLLocat
         }
     }
     
-    // Location updates run whenever this view is visible, so that there is time to get a good fix before recording starts.
+    // When GPS is on, location updates run whenever this view is visible, so that there is time to get a good fix before recording starts.
     private func startLocationUpdates() {
         if unsupported || !gpsEnabled { return }
         switch locationManager.authorizationStatus {
@@ -319,7 +320,7 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate, CLLocat
 
     @IBAction func gpsButtonTapped() {
         gpsEnabled = !gpsEnabled
-        UserDefaults.standard.set(!gpsEnabled, forKey: GpsDisabledUserDefaultsKey)
+        UserDefaults.standard.set(gpsEnabled, forKey: GpsEnabledUserDefaultsKey)
         if gpsEnabled {
             startLocationUpdates()
             if [.denied, .restricted].contains(locationManager.authorizationStatus) {
