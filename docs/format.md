@@ -67,7 +67,7 @@ The `imu.csv` file contains timestamps, linear acceleration readings and angular
 | alpha\_y | Rotation in rad/s around the y-axis |
 | alpha\_z | Rotation in rad/s around the z-axis |
 
-The `gps.csv` file contains the location fixes received from iOS during the recording, usually about one per second. It is only present when GPS is turned on, the app is allowed to access the device's location and a fix was available. The first line is a header. The meaning of the fields are:
+The `gps.csv` file contains the location fixes received from iOS during the recording. How often they arrive is up to iOS and varies, typically from one to several seconds apart. It is only present when GPS is turned on, the app is allowed to access the device's location and a fix was available. The first line is a header. The meaning of the fields are:
 
 | Field | <div style="width: 500px">Meaning</div> |
 |---|---|
