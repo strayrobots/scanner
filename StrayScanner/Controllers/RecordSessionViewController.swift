@@ -72,6 +72,8 @@ class RecordSessionViewController : UIViewController, ARSessionDelegate, CLLocat
         session.delegate = self
         locationManager.delegate = self
         locationManager.desiredAccuracy = kCLLocationAccuracyBest
+        // Otherwise iOS can stop the updates for good when the device is held still during a recording.
+        locationManager.pausesLocationUpdatesAutomatically = false
 
         recordButton.setCallback { (recording: Bool) in
             self.toggleRecording(recording)
