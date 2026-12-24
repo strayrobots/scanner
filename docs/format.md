@@ -9,7 +9,7 @@ The collected datasets are each contained in a folder, named after a random hash
 camera_matrix.csv
 odometry.csv
 imu.csv
-gps.csv              (optional, present when location access is allowed and a fix was available)
+gps.csv              (optional, present when GPS is on and a fix was available)
 depth/
   - 000000.png
   - 000001.png
@@ -67,7 +67,7 @@ The `imu.csv` file contains timestamps, linear acceleration readings and angular
 | alpha\_y | Rotation in rad/s around the y-axis |
 | alpha\_z | Rotation in rad/s around the z-axis |
 
-The `gps.csv` file contains the location fixes received from iOS during the recording, usually about one per second. It is only present when the app is allowed to access the device's location and a fix was available. The first line is a header. The meaning of the fields are:
+The `gps.csv` file contains the location fixes received from iOS during the recording, usually about one per second. It is only present when GPS is turned on, the app is allowed to access the device's location and a fix was available. The first line is a header. The meaning of the fields are:
 
 | Field | <div style="width: 500px">Meaning</div> |
 |---|---|
@@ -81,3 +81,12 @@ The `gps.csv` file contains the location fixes received from iOS during the reco
 | vertical_accuracy | Uncertainty of the altitudes in meters (empty if unavailable) |
 
 The first row can be a fix from up to 60 seconds before the recording started, in which case its timestamp is earlier than the first frame in `odometry.csv`. Fixes come from whatever source iOS has available, so check `horizontal_accuracy` before relying on them, especially indoors.
+
+The GPS button on the recording screen shows the current state. Tap it before recording to turn GPS on or off. The app remembers the setting.
+
+| Button | Meaning |
+|---|---|
+| GPS ±5 m | GPS is recorded, with the current horizontal accuracy |
+| GPS coarse | Precise Location is turned off for the app in the iOS settings, so fixes are rare and can be off by kilometers |
+| No GPS | There is no recent fix, or the app has no location access |
+| GPS off | GPS is turned off, and no location is saved with the recording |
